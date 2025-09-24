@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AI WordPress Theme Generator</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- JSZip for packaging -->
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f1220;
+      --card: #161a2e;
+      --muted: #a7b0d1;
+      --text: #e8ebff;
+      --accent: #7aa2ff;
+      --accent-2: #69e0ff;
+      --danger: #ff6b6b;
+      --ok: #5bd169;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: radial-gradient(1200px 800px at 10% 10%, #121634, var(--bg));
+      color: var(--text);
+    }
+    header {
+      padding: 32px 24px; border-bottom: 1px solid #22284a; backdrop-filter: blur(4px);
+      position: sticky; top: 0; z-index: 10; background: rgba(15,18,32,0.6);
+    }
+    header h1 { margin: 0 0 8px; font-size: 24px; }
+    header p { margin: 0; color: var(--muted); font-size: 14px; }
+    .container { max-width: 1080px; margin: 24px auto; padding: 0 24px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .card {
+      background: linear-gradient(180deg, rgba(122,162,255,0.08), rgba(105,224,255,0.06));
+      border: 1px solid #24305a; border-radius: 12px; padding: 20px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+    }
+    h2 { margin: 0 0 12px; font-size: 18px; }
+    h3 { margin: 16px 0 8px; font-size: 16px; color: var(--accent-2); }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    input, select, textarea {
+      width: 100%; background: #10152b; color: var(--text); border: 1px solid #27315e;
+      border-radius: 8px; padding: 10px 12px; font-size: 14px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+    }
+    textarea { min-height: 110px; resize: vertical; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .help { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .actions {
+      display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px;
+    }
+    button {
+      background: linear-gradient(180deg, #88b0ff, #7aa2ff);
+      border: none; color: #0e1333; padding: 10px 14px; border-radius: 10px;
+      font-weight: 600; cursor: pointer; transition: transform 120ms ease;
+    }
+    button:hover { transform: translateY(-1px); }
+    .secondary {
+      background: transparent; border: 1px solid #33407a; color: var(--text);
+    }
+    .tag { font-size: 12px; color: var(--muted); padding: 4px 8px; border: 1px dashed #33407a; border-radius: 8px; }
+    .status { margin-left: auto; font-size: 12px; padding: 6px 10px; border-radius: 999px; background: #12204a; color: var(--muted); }
+    .status.ok { color: #0f2c18; background: #87f4a7; }
+    .status.err { color: #3b0c0c; background: #ffb1b1; }
+    footer { padding: 24px; color: var(--muted); text-align: center; }
+    .pill { display: inline-block; margin-right: 6px; margin-top: 6px; padding: 6px 10px; border-radius: 999px; border: 1px solid #2a366b; color: var(--text); cursor: pointer; }
+    .pill[data-active="true"] { background: #233065; }
+    .small { font-size: 12px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+    .divider { border-top: 1px solid #24305a; margin: 16px 0; }
+    .inline { display: inline-flex; align-items: center; gap: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>AI WordPress Theme Generator</h1>
+    <p>Create a ready-to-install theme ZIP. Optionally enhance with AI-generated styles and templates.</p>
+  </header>
+  <div class="container">
+    <div class="grid">
+      <div class="card">
+        <h2>Theme details</h2>
+        <div class="row">
+          <div>
+            <label>Theme name</label>
+            <input id="themeName" placeholder="e.g., Aegean Essence" />
+          </div>
+          <div>
+            <label>Theme slug (folder)</label>
+            <input id="themeSlug" placeholder="aegean-essence" />
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>Version</label>
+            <input id="version" value="1.0.0" />
+          </div>
+          <div>
+            <label>Author</label>
+            <input id="author" placeholder="Your name" />
+          </div>
+        </div>
+        <label>Description</label>
+        <textarea id="description" placeholder="Describe the vibe, use case, niche, and layout philosophy."></textarea>
+
+        <div class="row">
+          <div>
+            <label>Primary color (hex)</label>
+            <input id="primaryColor" value="#1e90ff" />
+          </div>
+          <div>
+            <label>Accent color (hex)</label>
+            <input id="accentColor" value="#ff6b6b" />
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>Base font family</label>
+            <input id="fontFamily" value="Inter" />
+            <div class="help">Use a system-safe font or load via theme.json.</div>
+          </div>
+          <div>
+            <label>Content width (px)</label>
+            <input id="contentWidth" value="720" />
+          </div>
+        </div>
+
+        <div class="divider"></div>
+        <h3>Theme type</h3>
+        <div class="inline small">
+          <span class="pill" data-key="classic" data-active="true">Classic (PHP)</span>
+          <span class="pill" data-key="block">Block (theme.json + templates)</span>
+        </div>
+
+        <div class="divider"></div>
+        <h3>Features</h3>
+        <div class="inline small" style="flex-wrap: wrap;">
+          <label class="pill"><input type="checkbox" id="featBlog" checked /> Blog</label>
+          <label class="pill"><input type="checkbox" id="featPortfolio" /> Portfolio CPT</label>
+          <label class="pill"><input type="checkbox" id="featWoo" /> WooCommerce styles</label>
+          <label class="pill"><input type="checkbox" id="featPatterns" /> Block patterns</label>
+          <label class="pill"><input type="checkbox" id="featCustomizer" /> Customizer basics</label>
+        </div>
+
+        <div class="divider"></div>
+        <h3>AI enhancement</h3>
+        <label>Prompt for AI styling and templates</label>
+        <textarea id="aiPrompt" placeholder="e.g., Mediterranean palette, airy whitespace, card-based blog, elegant serif headings, accessible contrasts."></textarea>
+        <div class="row">
+          <div>
+            <label>Use AI</label>
+            <select id="useAI">
+              <option value="off" selected>Off</option>
+              <option value="on">On (provide endpoint and key)</option>
+            </select>
+          </div>
+          <div>
+            <label>Model name</label>
+            <input id="modelName" placeholder="e.g., gpt-4o-mini" />
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>API base URL</label>
+            <input id="apiBase" placeholder="https://api.your-llm.com/v1/chat/completions" />
+          </div>
+          <div>
+            <label>API key</label>
+            <input id="apiKey" placeholder="sk-..." />
+          </div>
+        </div>
+        <div class="help">If AI is on, the app will request CSS (variables), theme.json fragments, and pattern markup from your model based on the prompt.</div>
+
+        <div class="actions">
+          <button id="generate">Generate ZIP</button>
+          <button class="secondary" id="preview">Preview files</button>
+          <span class="status" id="status">Idle</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Output preview</h2>
+        <div id="fileList" class="small mono"></div>
+        <div class="divider"></div>
+        <h3>Readme</h3>
+        <pre id="readme" class="small mono" style="white-space: pre-wrap;"></pre>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Generated themes include style.css, functions.php, index.php, header.php, footer.php, theme.json (block), templates, and optional patterns.
+  </footer>
+
+  <script>
+    // --- Utilities ---
+    const qs = sel => document.querySelector(sel);
+    const statusEl = qs('#status');
+    function setStatus(text, ok=false, err=false) {
+      statusEl.textContent = text;
+      statusEl.classList.remove('ok','err');
+      if (ok) statusEl.classList.add('ok');
+      if (err) statusEl.classList.add('err');
+    }
+    function slugify(str) {
+      return (str||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+    }
+    function nowISO() { return new Date().toISOString().split('T')[0]; }
+
+    // --- AI call (optional; replace with your provider schema if different) ---
+    async function aiEnhance({apiBase, apiKey, modelName, prompt, baseConfig}) {
+      const system = `You generate WordPress theme assets. Output concise JSON with keys:
+      "cssVars": CSS custom properties for :root (color palette, spacing, typography scale).
+      "themeJson": WordPress theme.json settings and styles (keep minimal and valid).
+      "patterns": Array of objects { title, slug, content } for WP block patterns.
+      Respect accessibility (contrast), fluid spacing, readable line-length.`;
+
+      const user = `Theme brief:
+      Name: ${baseConfig.themeName}
+      Palette: primary ${baseConfig.primaryColor}, accent ${baseConfig.accentColor}
+      Font: ${baseConfig.fontFamily}
+      Content width: ${baseConfig.contentWidth}px
+      Features: ${baseConfig.features.join(', ') || 'basic'}
+      Style direction: ${prompt || 'clean, minimal, accessible'}
+      Output JSON only.`;
+
+      try {
+        const res = await fetch(apiBase, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': apiKey ? 'Bearer ' + apiKey : undefined
+          },
+          body: JSON.stringify({
+            model: modelName,
+            messages: [
+              { role: 'system', content: system },
+              { role: 'user', content: user }
+            ],
+            temperature: 0.6
+          })
+        });
+        if (!res.ok) throw new Error('LLM request failed: ' + res.status);
+        const data = await res.json();
+
+        // Normalize different provider formats to extract text
+        const text =
+          data?.choices?.[0]?.message?.content ||
+          data?.output_text ||
+          data?.reply ||
+          '';
+
+        const parsed = JSON.parse(text);
+        return parsed;
+      } catch (e) {
+        console.warn('AI enhancement failed', e);
+        setStatus('AI enhancement skipped', false, true);
+        return null;
+      }
+    }
+
+    // --- Generators ---
+    function genStyleCss({themeName, themeSlug, version, author, description}) {
+      return `/*
+Theme Name: ${themeName}
+Theme URI: https://example.com/${themeSlug}
+Author: ${author}
+Author URI: https://example.com
+Description: ${description}
+Version: ${version}
+Tested up to: 6.6
+Requires PHP: 7.4
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+Text Domain: ${themeSlug}
+*/
+
+/* Basic reset and variables */
+:root {
+  --color-bg: #0c0f16;
+  --color-text: #1b2236;
+  --color-primary: var(--wp--preset--color--primary, #1e90ff);
+  --color-accent: var(--wp--preset--color--accent, #ff6b6b);
+  --content-width: 720px;
+  --font-base: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin:0; color:#1a1a1a; font-family: var(--font-base); line-height:1.6; }
+a { color: var(--color-primary); text-decoration-color: color-mix(in oklab, var(--color-primary), #000 10%); }
+.container { max-width: var(--content-width); margin: 0 auto; padding: 1rem; }
+
+/* Header */
+.site-header { padding: 1rem 0; border-bottom: 1px solid #eee; }
+.site-title a { text-decoration: none; color: inherit; }
+
+/* Footer */
+.site-footer { margin-top: 2rem; padding: 1.5rem 0; border-top: 1px solid #eee; color: #666; }
+
+/* Content */
+.entry-title { margin: 0.5rem 0 1rem; }
+.entry-content img { max-width: 100%; height: auto; }
+
+/* Accessibility helpers */
+.skip-link { position:absolute; left:-9999px; top:auto; width:1px; height:1px; overflow:hidden; }
+.skip-link:focus { position:static; width:auto; height:auto; }
+`;
+    }
+
+    function genFunctionsPhp({themeSlug, features, themeType}) {
+      const supportLines = [
+        "add_theme_support('title-tag');",
+        "add_theme_support('post-thumbnails');",
+        "add_theme_support('html5', ['search-form','comment-form','comment-list','gallery','caption']);",
+        themeType === 'block' ? "add_theme_support('wp-block-styles');" : "",
+        "add_theme_support('automatic-feed-links');"
+      ].filter(Boolean).map(s => '  ' + s).join('\n');
+
+      const cpt = features.includes('Portfolio')
+        ? `
+function ${themeSlug}_register_portfolio_cpt() {
+  $labels = [
+    'name' => 'Portfolio',
+    'singular_name' => 'Project'
+  ];
+  register_post_type('portfolio', [
+    'labels' => $labels,
+    'public' => true,
+    'has_archive' => true,
+    'show_in_rest' => true,
+    'supports' => ['title','editor','thumbnail','excerpt']
+  ]);
+}
+add_action('init', '${themeSlug}_register_portfolio_cpt');
+` : '';
+
+      const customizer = features.includes('Customizer')
+        ? `
+function ${themeSlug}_customizer_register($wp_customize) {
+  $wp_customize->add_section('${themeSlug}_colors', [
+    'title' => __('Theme Colors', '${themeSlug}')
+  ]);
+}
+add_action('customize_register', '${themeSlug}_customizer_register');
+` : '';
+
+      return `<?php
+// Theme setup
+function ${themeSlug}_setup() {
+${supportLines}
+}
+add_action('after_setup_theme', '${themeSlug}_setup');
+
+// Enqueue
+function ${themeSlug}_assets() {
+  wp_enqueue_style('${themeSlug}-style', get_stylesheet_uri(), [], wp_get_theme()->get('Version'));
+}
+add_action('wp_enqueue_scripts', '${themeSlug}_assets');
+
+${cpt}
+${customizer}
+
+// Woo styles placeholder
+` + (features.includes('WooCommerce') ? `
+add_action('wp_enqueue_scripts', function() {
+  if (class_exists('WooCommerce')) {
+    wp_add_inline_style('${themeSlug}-style', '.woocommerce a.button{background:#222;color:#fff;}');
+  }
+});
+` : '');
+    }
+
+    function genIndexPhp() {
+      return `<?php get_header(); ?>
+<main class="container">
+  <?php if (is_home() && !is_front_page()) : ?>
+    <h1 class="screen-reader-text"><?php single_post_title(); ?></h1>
+  <?php endif; ?>
+
+  <?php if (have_posts()) : while (have_posts()) : the_post(); ?>
+    <article <?php post_class(); ?>>
+      <h2 class="entry-title"><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></h2>
+      <div class="entry-meta"><?php echo get_the_date(); ?> · <?php the_author(); ?></div>
+      <div class="entry-content">
+        <?php the_excerpt(); ?>
+      </div>
+    </article>
+  <?php endwhile; the_posts_navigation(); else : ?>
+    <p><?php esc_html_e('No posts found.', 'textdomain'); ?></p>
+  <?php endif; ?>
+</main>
+<?php get_footer(); ?>`;
+    }
+
+    function genHeaderPhp({themeName}) {
+      return `<!doctype html>
+<html <?php language_attributes(); ?>>
+<head>
+  <meta charset="<?php bloginfo('charset'); ?>">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <?php wp_head(); ?>
+</head>
+<body <?php body_class(); ?>>
+<a class="skip-link" href="#content"><?php esc_html_e('Skip to content', 'textdomain'); ?></a>
+<header class="site-header">
+  <div class="container">
+    <h1 class="site-title"><a href="<?php echo esc_url(home_url('/')); ?>"><?php echo esc_html(get_bloginfo('name') ?: '${themeName}'); ?></a></h1>
+    <nav class="site-nav" aria-label="Primary"><?php wp_nav_menu(['theme_location' => 'primary']); ?></nav>
+  </div>
+</header>
+<div id="content">`;
+    }
+
+    function genFooterPhp() {
+      return `</div>
+<footer class="site-footer">
+  <div class="container">
+    <p>&copy; <?php echo date('Y'); ?> <?php bloginfo('name'); ?> · Powered by WordPress</p>
+  </div>
+</footer>
+<?php wp_footer(); ?>
+</body>
+</html>`;
+    }
+
+    function genReadme({themeName, themeSlug, version, author, description, themeType}) {
+      return `# ${themeName}
+- Slug: ${themeSlug}
+- Version: ${version}
+- Author: ${author}
+
+## Description
+${description}
+
+## Install
+- Upload \`${themeSlug}.zip\` via Appearance → Themes → Add New → Upload.
+- Or unzip to \`wp-content/themes/${themeSlug}\`.
+
+## Type
+${themeType === 'block' ? 'Block theme (theme.json + templates)' : 'Classic (PHP templates)'}
+
+## Customize
+- Edit \`style.css\` variables and \`theme.json\` presets.
+- Add patterns in \`patterns/\`.
+- Extend \`functions.php\` as needed.
+
+Generated ${nowISO()}.
+`;
+    }
+
+    function genThemeJson({primaryColor, accentColor, fontFamily, contentWidth}) {
+      return JSON.stringify({
+        "$schema": "https://schemas.wp.org/wp/6.5/theme.json",
+        "version": 2,
+        "settings": {
+          "color": {
+            "palette": [
+              { "slug": "primary", "name": "Primary", "color": primaryColor },
+              { "slug": "accent", "name": "Accent", "color": accentColor },
+              { "slug": "neutral", "name": "Neutral", "color": "#1a1a1a" }
+            ]
+          },
+          "layout": { "contentSize": contentWidth + "px", "wideSize": Math.round(contentWidth*1.4) + "px" },
+          "typography": { "fontFamilies": [
+            { "slug": "base", "name": fontFamily, "fontFamily": fontFamily }
+          ] }
+        },
+        "styles": {
+          "typography": { "fontFamily": "var(--wp--preset--font-family--base)" },
+          "elements": { "link": { "color": { "text": "var(--wp--preset--color--primary)" } } }
+        }
+      }, null, 2);
+    }
+
+    function genPattern({title, slug, content}) {
+      return `<?php
+/**
+ * Title: ${title}
+ * Slug: ${slug}
+ * Categories: text, columns
+ */
+?>
+${content}
+`;
+    }
+
+    // --- Collector and ZIP builder ---
+    async function collectFiles() {
+      const themeName = qs('#themeName').value.trim() || 'My Theme';
+      const themeSlugInput = qs('#themeSlug').value.trim();
+      const themeSlug = slugify(themeSlugInput || themeName);
+      const version = qs('#version').value.trim() || '1.0.0';
+      const author = qs('#author').value.trim() || 'Author';
+      const description = qs('#description').value.trim() || 'A clean, accessible WordPress theme.';
+      const primaryColor = qs('#primaryColor').value.trim() || '#1e90ff';
+      const accentColor = qs('#accentColor').value.trim() || '#ff6b6b';
+      const fontFamily = qs('#fontFamily').value.trim() || 'Inter';
+      const contentWidth = parseInt(qs('#contentWidth').value.trim() || '720', 10);
+
+      const themeType = document.querySelector('.pill[data-key="block"][data-active="true"]') ? 'block' : 'classic';
+
+      const features = [];
+      if (qs('#featBlog').checked) features.push('Blog');
+      if (qs('#featPortfolio').checked) features.push('Portfolio');
+      if (qs('#featWoo').checked) features.push('WooCommerce');
+      if (qs('#featPatterns').checked) features.push('Patterns');
+      if (qs('#featCustomizer').checked) features.push('Customizer');
+
+      const baseConfig = { themeName, themeSlug, version, author, description, primaryColor, accentColor, fontFamily, contentWidth, features, themeType };
+
+      // AI enhance if enabled
+      let ai = null;
+      if (qs('#useAI').value === 'on') {
+        setStatus('Contacting AI…');
+        ai = await aiEnhance({
+          apiBase: qs('#apiBase').value.trim(),
+          apiKey: qs('#apiKey').value.trim(),
+          modelName: qs('#modelName').value.trim(),
+          prompt: qs('#aiPrompt').value.trim(),
+          baseConfig
+        });
+      }
+
+      // Build files
+      const files = {};
+      files['style.css'] = genStyleCss(baseConfig);
+      files['functions.php'] = genFunctionsPhp(baseConfig);
+      files['index.php'] = genIndexPhp();
+      files['header.php'] = genHeaderPhp(baseConfig);
+      files['footer.php'] = genFooterPhp();
+      files['readme.md'] = genReadme(baseConfig);
+
+      if (themeType === 'block') {
+        files['theme.json'] = ai?.themeJson || genThemeJson(baseConfig);
+        files['templates/index.html'] = `
+<!-- Block template: Index -->
+<!-- wp:group {"layout":{"type":"constrained"}} -->
+<div class="wp-block-group">
+  <!-- wp:heading --> <h2>Latest Posts</h2> <!-- /wp:heading -->
+  <!-- wp:query {"query":{"perPage":10}} -->
+  <!-- wp:post-template -->
+    <!-- wp:post-title {"isLink":true} /-->
+    <!-- wp:post-date /-->
+    <!-- wp:post-excerpt {"moreText":"Read more"} /-->
+  <!-- /wp:post-template -->
+  <!-- /wp:query -->
+</div>
+<!-- /wp:group -->
+`.trim();
+      }
+
+      if (features.includes('Patterns')) {
+        const patterns = ai?.patterns || [
+          { title: 'Hero with heading', slug: `${themeSlug}/hero-heading`, content:
+            `<!-- wp:cover {"dimRatio":50,"overlayColor":"primary"} -->
+<div class="wp-block-cover"><span aria-hidden="true" class="wp-block-cover__background has-primary-background-color has-background-dim"></span><div class="wp-block-cover__inner-container">
+<!-- wp:heading {"textAlign":"center"} --> <h1 class="has-text-align-center">Welcome</h1> <!-- /wp:heading -->
+</div></div>
+<!-- /wp:cover -->`
+          }
+        ];
+        files[`patterns/hero-heading.php`] = genPattern(patterns[0]);
+      }
+
+      // Minimal screenshot as SVG (WordPress allows PNG/JPG; SVG is fine for packaging but you may convert later)
+      files['screenshot.svg'] = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${primaryColor}"/><stop offset="1" stop-color="${accentColor}"/></linearGradient></defs>
+  <rect width="100%" height="100%" fill="url(#g)"/>
+  <text x="50%" y="45%" text-anchor="middle" font-size="64" fill="#fff" font-family="Arial, sans-serif">${themeName}</text>
+  <text x="50%" y="55%" text-anchor="middle" font-size="28" fill="#fff" font-family="Arial, sans-serif">${description.slice(0, 60)}</text>
+</svg>`;
+
+      return { files, themeSlug, baseConfig };
+    }
+
+    function updatePreview(files) {
+      const fileList = qs('#fileList');
+      const readmeEl = qs('#readme');
+      fileList.innerHTML = '';
+      Object.keys(files).sort().forEach(path => {
+        const size = new Blob([files[path]]).size;
+        const line = document.createElement('div');
+        line.textContent = `${path}  —  ${size} bytes`;
+        fileList.appendChild(line);
+      });
+      readmeEl.textContent = files['readme.md'] || '';
+    }
+
+    async function buildZip() {
+      setStatus('Building ZIP…');
+      const { files, themeSlug } = await collectFiles();
+      updatePreview(files);
+
+      const zip = new JSZip();
+      const root = zip.folder(themeSlug);
+      for (const [path, content] of Object.entries(files)) {
+        root.file(path, content);
+      }
+
+      const blob = await zip.generateAsync({ type: 'blob' });
+      saveAs(blob, `${themeSlug}.zip`);
+      setStatus('ZIP ready', true);
+    }
+
+    async function previewFiles() {
+      const { files } = await collectFiles();
+      updatePreview(files);
+      setStatus('Preview updated', true);
+    }
+
+    // --- UI interactions ---
+    document.querySelectorAll('.pill').forEach(p => {
+      p.addEventListener('click', () => {
+        const key = p.dataset.key;
+        if (!key) return;
+        // exclusive toggle between classic/block
+        document.querySelectorAll('.pill[data-key]').forEach(el => el.dataset.active = 'false');
+        p.dataset.active = 'true';
+      });
+    });
+    qs('#generate').addEventListener('click', buildZip);
+    qs('#preview').addEventListener('click', previewFiles);
+  </script>
+</body>
+</html>
